@@ -36,6 +36,7 @@ const above = (bodyColumns: number, hasSurvey = false) =>
 		requestId: "band",
 		props: {
 			hasSurvey,
+			isCollapsed: false,
 			isWorking: false,
 			maxRows: 10,
 			bodyColumns,
@@ -440,7 +441,7 @@ test("the band leaves the footer room for the hint line beside it", async ($, on
 	}
 });
 
-test("the band sits above the prompt until the footer draws it", async ($, on) => {
+test("the expanded band sits above the prompt until the footer draws it", async ($, on) => {
 	const clock = engine(on);
 
 	const before = await $.ui.mount({ ...above(200), surface: "terminal" });
