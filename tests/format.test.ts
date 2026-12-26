@@ -1,5 +1,6 @@
 import { expect, test } from "claude-code/testing";
 import {
+	type BandFacts,
 	bandSegments,
 	CONTEXT_WARN_PERCENT,
 	cells,
@@ -322,48 +323,58 @@ const shown = (facts: Parameters<typeof bandSegments>[0]): string =>
 		.map((s) => s.gap + s.parts.map((p) => p.text).join(""))
 		.join("");
 
-test("layoutBand keeps the lowest ranks in drawing order at every width", () => {
-	const variants = [
-		FACTS,
-		{ ...FACTS, git: null },
-		{ ...FACTS, contextPercent: 91, work: { totalMs: 0, turnMs: 5000 } },
-		{
-			...FACTS,
-			usd: undefined,
-			weeklyPercent: undefined,
-			fablePercent: undefined,
-		},
-	];
+const checkLayout = (facts: BandFacts) => {
 	const bad: string[] = [];
-	for (const facts of variants) {
-		const segments = bandSegments(facts);
-		const ranks = segments.map((s) => s.rank).sort((a, b) => a - b);
-		for (const pathCells of [0, 15, 40]) {
-			for (let width = -5; width <= 300; width += 1) {
-				const layout = layoutBand(pathCells, segments, width);
-				const order = layout.shown.map((s) => segments.indexOf(s));
-				const isInOrder = order.every(
-					(i, n) => n === 0 || i > (order[n - 1] ?? -1),
-				);
-				const shownRanks = layout.shown
-					.map((s) => s.rank)
-					.sort((a, b) => a - b);
-				const isLowest =
-					JSON.stringify(shownRanks) ===
-					JSON.stringify(ranks.slice(0, shownRanks.length));
-				const used = layout.shown
-					.map(segmentCells)
-					.reduce((n, s) => n + s.gap + s.cells, 0);
-				if (
-					!isInOrder ||
-					!isLowest ||
-					layout.pathCells + used > Math.max(0, width)
-				)
-					bad.push(JSON.stringify({ facts, pathCells, width, order }));
-			}
+	const segments = bandSegments(facts);
+	const ranks = segments.map((s) => s.rank).sort((a, b) => a - b);
+	for (const pathCells of [0, 15, 40]) {
+		for (let width = -5; width <= 300; width += 1) {
+			const layout = layoutBand(pathCells, segments, width);
+			const order = layout.shown.map((s) => segments.indexOf(s));
+			const isInOrder = order.every(
+				(i, n) => n === 0 || i > (order[n - 1] ?? -1),
+			);
+			const shownRanks = layout.shown.map((s) => s.rank).sort((a, b) => a - b);
+			const isLowest =
+				JSON.stringify(shownRanks) ===
+				JSON.stringify(ranks.slice(0, shownRanks.length));
+			const used = layout.shown
+				.map(segmentCells)
+				.reduce((n, s) => n + s.gap + s.cells, 0);
+			if (
+				!isInOrder ||
+				!isLowest ||
+				layout.pathCells + used > Math.max(0, width)
+			)
+				bad.push(JSON.stringify({ facts, pathCells, width, order }));
 		}
 	}
 	expect(bad.slice(0, 5)).toEqual([]);
+};
+
+test("layoutBand keeps rank and order with every fact", () => {
+	checkLayout(FACTS);
+});
+
+test("layoutBand keeps rank and order without Git", () => {
+	checkLayout({ ...FACTS, git: null });
+});
+
+test("layoutBand keeps rank and order during a turn", () => {
+	checkLayout({
+		...FACTS,
+		contextPercent: 91,
+		work: { totalMs: 0, turnMs: 5000 },
+	});
+});
+
+test("layoutBand keeps rank and order without cost or limits", () => {
+	checkLayout({
+		...FACTS,
+		usd: undefined,
+		weeklyPercent: undefined,
+		fablePercent: undefined,
+	});
 });
 
 test("bandSegments draws every fact in drawing order, each after its icon", () => {
